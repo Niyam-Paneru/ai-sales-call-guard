@@ -1,81 +1,31 @@
 # AI Sales Call Guard
 
-This is a sales-call project whose proudest feature is **not calling people**.
-
-This Python module fits in front of a dialer like a very strict receptionist: it checks the requested mode, destination, limits and policy, then returns a decision and reason. It doesn't get a commission for letting extra calls through.
-
-**Status: a small, stateless policy core extracted and rewritten from private experiments.** Python 3.10+, with no third-party runtime or test dependencies. It makes decisions; it never contacts a telephony provider.
+A Python decision function for a dialer. Give it a proposed call and the policy state, and it returns **allow** or **deny** with a reason. Its most useful feature is sometimes letting the phone stay quiet.
 
 ## Try a refusal locally
 
-From the repository root, run the tests and open Python with the source on its import path.
+With Git and Python 3.10+, run the local example. It uses only the standard library.
 
-Linux/macOS:
-
-```bash
-PYTHONPATH=src python -m unittest discover -s tests -v
-PYTHONPATH=src python
+```sh
+git clone https://github.com/Niyam-Paneru/ai-sales-call-guard.git
+cd ai-sales-call-guard/src
+python -m sales_call_guard.demo
 ```
 
-Windows PowerShell:
+The same synthetic destination goes through three cases. The demo never dials it.
 
-```powershell
-$env:PYTHONPATH = "src"
-python -m unittest discover -s tests -v
-python
-```
-
-Paste this into the Python prompt. `demo-self` is a synthetic destination string; there is no phone behind it.
-
-```python
-from dataclasses import replace
-from sales_call_guard import CallRequest, decide
-
-request = CallRequest(
-    mode="self_call",
-    destination="demo-self",
-    self_calls_enabled=True,
-    allowed_self_numbers={"demo-self"},
-)
-print(decide(request))
-print(decide(replace(request, on_dnc=True)))
-print(decide(replace(request, daily_count=1)))
-```
-
-Expected output:
-
-```text
-Decision(allowed=True, reason='self_call_allowed')
-Decision(allowed=False, reason='destination_is_suppressed')
-Decision(allowed=False, reason='daily_limit_reached')
-```
-
-No API key, consent record, or real number is needed to exercise these local rules.
-
-## The robot's very short guest list
-
-Every request is checked first for sensitive-data flags, suppressed destinations, and the daily cap. **Any failure stops the request**, regardless of mode.
-
-| Mode | Conditions |
+| Request | Result |
 | --- | --- |
-| `self_call` | Self-tests enabled; exact destination on the self-call allowlist |
-| `live_prospect` | Global and live switches enabled; application-policy approval and disclosure enabled |
-| Anything else | Reject with `unknown_call_mode` after the universal checks |
+| An enabled self-test to an allowlisted destination | `self_call_allowed` |
+| The destination is on the suppression list | `destination_is_suppressed` |
+| The daily count has reached the cap | `daily_limit_reached` |
 
-The self-call allowlist is copied into an immutable set. Editing the original list afterwards doesn't turn an unauthorized number into “oh, that one was always there.”
+[Read the complete example](src/sales_call_guard/demo.py) · [Decision function](src/sales_call_guard/policy.py)
 
-Approval cannot bypass suppression or daily limits. An application setting named `approved` is **not legal consent or compliance certification**.
+## Where the policy ends
 
-## What the caller must supply
+Suppression, sensitive-data flags and the daily limit are checked before the mode-specific rules. Self-tests require an exact allowlist match. Live requests additionally require the live switches, application-policy approval and disclosure flag.
 
-`contains_phi`, `on_dnc`, disclosure state, and counters are inputs supplied by the calling application. This module does not detect sensitive data, look up suppression lists, verify a disclosure was spoken, or increment a daily counter. Each decision uses a snapshot; coordinating concurrent requests and reserving quota belong to the application.
+Your application supplies accurate flags and counters, handles consent, reserves quota across concurrent requests, and owns any telephony integration. The function evaluates a snapshot. A setting named `approved` can’t tell you what someone actually agreed to.
 
-The policy flags must be actual booleans: the string `"false"` is rejected, not treated as a truthy switch. Counters must be non-negative integers; `daily_limit=0` denies every request. Destination strings are checked for blank input and compared literally with the self-call allowlist. This module does not normalize or validate telephone numbers.
-
-Follow [models](src/sales_call_guard/models.py), [hard/mode gates](src/sales_call_guard/gates.py), [dispatch](src/sales_call_guard/policy.py), [tests](tests/), and the [rejection cases](docs/verification.md).
-
-## No dial tone here
-
-There is no telephony provider, number list, contact database, campaign workflow, or outbound calling. The module supplies a decision contract; any real application must implement additional policy, consent, and transport checks.
-
-You can make the caller persuasive later. First make sure it knows how to take no for an answer. [Security](SECURITY.md) · [provenance](PROVENANCE.md).
+[Request model](src/sales_call_guard/models.py) · [Mode checks](src/sales_call_guard/gates.py) · [Run the tests](docs/verification.md) · [Security notes](SECURITY.md)
