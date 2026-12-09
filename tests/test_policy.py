@@ -74,6 +74,34 @@ class SalesCallGuardTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "destination_required"):
             CallRequest(mode="self_call", destination="   ")
 
+    def test_non_integer_counters_cannot_bypass_daily_cap(self):
+        for field in ("daily_count", "daily_limit"):
+            for value in (float("nan"), float("inf"), 0.5, True, "0", None):
+                with self.subTest(field=field, value=value):
+                    with self.assertRaisesRegex(ValueError, f"{field}_must_be_integer"):
+                        CallRequest(
+                            mode="self_call",
+                            destination="demo-self",
+                            self_calls_enabled=True,
+                            allowed_self_numbers={"demo-self"},
+                            **{field: value},
+                        )
+
+    def test_policy_flags_require_actual_booleans(self):
+        for field in (
+            "self_calls_enabled", "live_calls_enabled", "calls_enabled",
+            "disclosure_enabled", "contains_phi", "on_dnc",
+        ):
+            for value in ("false", "true", 0, 1, None):
+                with self.subTest(field=field, value=value):
+                    with self.assertRaisesRegex(ValueError, f"{field}_must_be_boolean"):
+                        CallRequest(
+                            mode="live_prospect",
+                            destination="demo-only",
+                            ai_cold_call_policy="approved",
+                            **{field: value},
+                        )
+
     def test_daily_limit_is_hard(self):
         d = decide(CallRequest(
             mode="self_call",

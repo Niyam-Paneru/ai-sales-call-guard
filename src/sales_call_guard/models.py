@@ -22,6 +22,16 @@ class CallRequest:
     def __post_init__(self) -> None:
         if not self.destination.strip():
             raise ValueError("destination_required")
+        for flag in (
+            "self_calls_enabled", "live_calls_enabled", "calls_enabled",
+            "disclosure_enabled", "contains_phi", "on_dnc",
+        ):
+            if type(getattr(self, flag)) is not bool:
+                raise ValueError(f"{flag}_must_be_boolean")
+        if type(self.daily_count) is not int:
+            raise ValueError("daily_count_must_be_integer")
+        if type(self.daily_limit) is not int:
+            raise ValueError("daily_limit_must_be_integer")
         if self.daily_count < 0:
             raise ValueError("daily_count_must_be_non_negative")
         if self.daily_limit < 0:
